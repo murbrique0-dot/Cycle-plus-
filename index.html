@@ -3002,4 +3002,98 @@ allQuestions=function(){
  const seen=new Set(base.map(q=>q.q));
  return [...base,...extra.filter(q=>q.q&&!seen.has(q.q))].map((q,i)=>({...q,questionIndex:i,topic:q.t||"Autres"}));
 };
+
+/* CYCLE+ reliability patch: one shared, validated mini-test flow */
+function cycleQuestionIsUsable(q){
+ return !!(q && typeof q.q==="string" && q.q.trim() &&
+  Array.isArray(q.a) && q.a.length>=2 &&
+  q.a.every(x=>x!==null && x!==undefined && String(x).trim()!=="") &&
+  Number.isInteger(q.c) && q.c>=0 && q.c<q.a.length);
+}
+function cycleUniqueUsableQuestions(list){
+ const seen=new Set();
+ return (Array.isArray(list)?list:[]).filter(q=>{
+  if(!cycleQuestionIsUsable(q))return false;
+  const key=q.q.trim();
+  if(seen.has(key))return false;
+  seen.add(key);
+  return true;
+ });
+}
+cycleMiniSetup=function(chapterIndex=null){
+ page="mini";
+ const hasChapter=Number.isInteger(chapterIndex);
+ const chapter=hasChapter?chapters()[chapterIndex]:null;
+ if(hasChapter&&!chapter){window.cycleMiniSourceChapter=null;window.cycleMiniQuestionPool=[];alert("Ce chapitre n'est plus disponible. Retourne à la liste des chapitres.");return;}
+ const all=cycleUniqueUsableQuestions(allQuestions());
+ let pool=chapter?all.filter(q=>q.t===chapter.t||q.topic===chapter.t||q.chapterIndex===chapterIndex):all;
+ if(chapter){
+  const own=[];
+  if(chapter.q)own.push({t:chapter.t,q:chapter.q,a:chapter.a,c:chapter.c,e:chapter.e||"Relis le cours de ce chapitre.",topic:chapter.t});
+  (Array.isArray(chapter.questions)?chapter.questions:[]).forEach(q=>own.push({...q,t:q.t||chapter.t,topic:q.topic||q.t||chapter.t}));
+  pool=cycleUniqueUsableQuestions([...pool,...own]);
+  if($("#subject").value==="de"){
+   const year=$("#year").value,bank=((vocabByYear[year]||{}).de)||[];
+   const title=(chapter.t+" "+(chapter.lesson||"")).toLocaleLowerCase("fr");
+   const aliases={"Ferien":["ferien","vacances"],"Alltag":["alltag","quotidien","routine"],"École":["école","scolaire","schule"],"Essen":["essen","repas","nourriture"],"Loisirs":["loisirs","hobby","sport"],"Voyage":["voyage","train","gare","reise"],"Wetter":["wetter","météo","temps"],"Connecteurs":["connecteur","liaison","argumentation"]};
+   const themes=[...new Set(bank.map(w=>w[2]))].filter(t=>(aliases[t]||[String(t).toLocaleLowerCase("fr")]).some(x=>title.includes(x)));
+   if(themes.length){
+    const words=bank.filter(w=>themes.includes(w[2]));
+    pool=cycleUniqueUsableQuestions([...pool,...germanVocabularyQuestions(words,Math.max(10,words.length*2))]);
+   }
+  }
+ }else{
+  window.cycleMiniSourceChapter=null;
+ }
+ window.cycleMiniSourceChapter=chapter?chapter.t:null;
+ window.cycleMiniQuestionPool=pool;
+ const themes=[...new Set(pool.map(q=>q.topic||q.t||"Autres"))];
+ const counts=themes.map(t=>({t,n:pool.filter(q=>(q.topic||q.t||"Autres")===t).length}));
+ const view=$("#view");
+ view.innerHTML='<button onclick="go(\'courses\')">← Retour aux chapitres</button><h2>Mini-test · '+subjectLabel()+'</h2>'+
+  (chapter?'<p class="muted">Chapitre : <b>'+chapter.t+'</b>. Seules les questions liées à cette leçon seront utilisées.</p>':'<p class="muted">Choisis les thèmes du trimestre à réviser.</p>')+
+  (chapter?'':'<div class="card"><b>Thèmes à réviser</b><div class="grid" style="margin-top:12px">'+counts.map(x=>'<label><input type="checkbox" class="cycleTopicChoice" value="'+String(x.t).replace(/"/g,"&quot;")+'" checked> <b>'+x.t+'</b> <span class="small muted">('+x.n+' question(s))</span></label>').join("")+'</div></div>')+
+  '<p class="muted">'+pool.length+' question(s) disponibles pour cette sélection.</p><label>Nombre de questions<br><select id="cycleMiniCount">'+[5,10,15,20,30,50,100].map(n=>'<option '+(n===10?'selected':'')+'>'+n+'</option>').join("")+'</select></label>'+
+  '<p class="small muted">Le test utilisera toutes les questions disponibles si la banque en contient moins que le nombre choisi.</p>'+
+  '<div class="controls"><button class="primary" onclick="cycleStartMini()">Commencer le mini-test</button></div>';
+ nav();
+};
+cycleStartMini=function(){
+ const chapterTitle=window.cycleMiniSourceChapter;
+ let pool=Array.isArray(window.cycleMiniQuestionPool)?window.cycleMiniQuestionPool:[];
+ if(!chapterTitle){
+  const selected=[...document.querySelectorAll(".cycleTopicChoice:checked")].map(x=>x.value);
+  if(selected.length)pool=pool.filter(q=>selected.includes(q.topic||q.t||"Autres"));
+  else if(document.querySelector(".cycleTopicChoice")){alert("Sélectionne au moins un thème.");return;}
+ }
+ pool=cycleUniqueUsableQuestions(pool);
+ const count=Math.max(1,Math.min(100,Number($("#cycleMiniCount")?.value)||10));
+ const questions=shuffle(pool).slice(0,count);
+ if(!questions.length){$("#view").innerHTML='<h2>Aucune question disponible</h2><p>Cette sélection ne contient pas encore de questions utilisables. Choisis un autre chapitre ou un autre thème.</p><button onclick="go(\'courses\')">Retour aux chapitres</button>';return;}
+ cycleMiniState={questions,answers:{},index:0,finished:false,year:$("#year").value,path:$("#path").value,subject:$("#subject").value,term:$("#term").value,lessonTitle:chapterTitle,lessonIndex:null};
+ page="mini";
+ nav();
+ cycleRenderMini();
+ progress();
+};
+cycleStartLessonTest=function(i){cycleMiniSetup(i);};
+cycleRenderMini=function(){
+ const e=cycleMiniState,v=$("#view");
+ if(!e||!v)return;
+ if(!Array.isArray(e.questions)||!e.questions.length){v.innerHTML="<h2>Mini-test indisponible</h2><p>Aucune question valide n'a été trouvée.</p>";return;}
+ if(e.finished){
+  const good=e.questions.filter((q,i)=>e.answers[i]===q.c).length,pct=Math.round(good/e.questions.length*100);
+  v.innerHTML='<h2>Résultat du mini-test</h2><div class="card"><div class="flash">'+pct+' %</div><p><b>'+good+'/'+e.questions.length+'</b> bonnes réponses</p><p class="muted">Ce résultat met à jour ta maîtrise. Il ne compte pas dans la moyenne des grandes évaluations.</p></div><h3>Corrections</h3>'+
+   e.questions.map((q,i)=>'<div class="lesson"><b>'+(i+1)+'. '+q.q+'</b><p>Ta réponse : '+(e.answers[i]===undefined?'Sans réponse':q.a[e.answers[i]])+'</p><p>Bonne réponse : <b>'+q.a[q.c]+'</b></p><p class="muted">'+(q.e||"Relis le cours associé.")+'</p></div>').join("")+
+   '<button class="primary" onclick="cycleMiniState=null;cycleMiniSetup()">Nouveau mini-test</button><button onclick="go(\'courses\')">Retour aux chapitres</button>';
+  return;
+ }
+ const i=Math.max(0,Math.min(e.index,e.questions.length-1)),q=e.questions[i];
+ if(!cycleQuestionIsUsable(q)){v.innerHTML='<h2>Question indisponible</h2><p>Cette question est incomplète. Relance le mini-test.</p><button onclick="cycleMiniState=null;cycleMiniSetup()">Recommencer</button>';return;}
+ e.index=i;
+ v.innerHTML='<div class="row" style="justify-content:space-between"><span class="pill">Mini-test · Question '+(i+1)+'/'+e.questions.length+'</span><b>'+Math.round(i/e.questions.length*100)+' %</b></div><div class="progress"><i style="width:'+(i/e.questions.length*100)+'%"></i></div><h2>'+(q.t||"Question")+'</h2><div class="question">'+q.q+'</div><div class="answers">'+q.a.map((a,j)=>'<button class="'+(e.answers[i]===j?'primary':'')+'" onclick="cycleChooseMini('+j+')">'+String.fromCharCode(65+j)+'. '+a+'</button>').join("")+'</div><div class="controls"><button '+(i===0?'disabled':'')+' onclick="cycleMiniState.index--;cycleRenderMini()">← Précédente</button><button class="primary" onclick="cycleMiniState.index++;if(cycleMiniState.index>=cycleMiniState.questions.length)cycleFinishMini();else cycleRenderMini()">'+(i===e.questions.length-1?'Terminer':'Suivante →')+'</button></div><p class="small muted">Tu peux revenir aux questions précédentes avant de terminer.</p>';
+};
+cycleChooseMini=function(i){if(!cycleMiniState||!Number.isInteger(i))return;cycleMiniState.answers[cycleMiniState.index]=i;cycleRenderMini();};
+
+render();
 </script></body></html>

@@ -3096,4 +3096,65 @@ cycleRenderMini=function(){
 cycleChooseMini=function(i){if(!cycleMiniState||!Number.isInteger(i))return;cycleMiniState.answers[cycleMiniState.index]=i;cycleRenderMini();};
 
 render();
+
+/* CYCLE+ reliability patch 2: guard evaluation and vocabulary quiz banks */
+startEvaluation=function(){
+ const pool=cycleUniqueUsableQuestions(allQuestions());
+ if(!pool.length){alert("Aucune question valide n'est disponible pour cette matière et ce trimestre.");return;}
+ clearInterval(timerId);
+ const mins=Math.max(1,Number($("#evalDuration")?.value)||15);
+ const target=mins===15?30:mins===20?40:60;
+ const questions=shuffle(pool).slice(0,target).map(cycleShuffleQuestion);
+ if(!questions.length){alert("Impossible de préparer cette évaluation. Réessaie avec un autre trimestre.");return;}
+ evalState={questions,answers:{},index:0,seconds:mins*60,startedAt:Date.now(),duration:mins,finished:false,saved:false,uniqueCount:questions.length,availableCount:pool.length};
+ renderEvaluation();
+ timerId=setInterval(()=>{
+  if(!evalState||evalState.finished){clearInterval(timerId);return;}
+  evalState.seconds--;
+  const el=$("#timer");
+  if(el)el.textContent=formatTime(evalState.seconds);
+  if(evalState.seconds<=0)finishEvaluation();
+ },1000);
+};
+cycleVocabBeginQuiz=function(){
+ const words=cycleVocabSelectedWords();
+ if(!words.length){alert("Aucun mot dans les listes sélectionnées. Retourne choisir tes listes.");return;}
+ const qs=$("#subject").value==="de"
+  ?germanVocabularyQuestions(words,Math.min(100,Math.max(30,words.length*2)))
+  :words.map((w,i)=>{
+    const reverse=i%2===1,correct=reverse?w[0]:w[1],bank=cycleVocabBank();
+    const pool=bank.map(x=>reverse?x[0]:x[1]).filter(x=>x!==correct);
+    const distractors=shuffle([...new Set(pool)]).slice(0,3);
+    const a=shuffle([correct,...distractors]);
+    return {q:reverse?"Quel mot correspond à « "+w[1]+" » ?":"Que signifie « "+w[0]+" » ?",a,c:a.indexOf(correct),e:"« "+w[0]+" » signifie « "+w[1]+" ». ",t:w[2],topic:w[2]};
+   });
+ const valid=cycleUniqueUsableQuestions(qs);
+ if(!valid.length){alert("Les questions de ces listes ne sont pas encore prêtes. Choisis une autre liste.");return;}
+ window.cycleVocabQuiz={questions:valid,answers:{},index:0,finished:false};
+ page="vocabQuiz";render();
+};
+cycleVocabQuizRender=function(){
+ const e=window.cycleVocabQuiz,v=$("#view");
+ if(!e||!v)return;
+ e.questions=cycleUniqueUsableQuestions(e.questions);
+ if(!e.questions.length){v.innerHTML="<h2>Test de vocabulaire indisponible</h2><p>Aucune question valide n'a été trouvée.</p><button onclick='go(\'vocab\')'>Retour aux listes</button>";return;}
+ if(e.finished){
+  const n=e.questions.filter((q,i)=>e.answers[i]===q.c).length;
+  v.innerHTML="<h2>Résultat vocabulaire</h2><div class=card><div class=flash>"+Math.round(n/e.questions.length*100)+" %</div><b>"+n+" / "+e.questions.length+"</b><p>Tous les mots sélectionnés ont été testés.</p></div>"+
+   e.questions.map((q,i)=>"<div class=lesson><b>"+(i+1)+". "+q.q+"</b><p>Bonne réponse : "+q.a[q.c]+"</p><p>"+(q.e||"Révise ce mot.")+"</p></div>").join("")+
+   "<button class=primary onclick='window.cycleVocabFlow.step=\"mode\";go(\"vocab\")'>Recommencer</button>";
+  return;
+ }
+ e.index=Math.max(0,Math.min(e.index,e.questions.length-1));
+ const i=e.index,q=e.questions[i];
+ if(!cycleQuestionIsUsable(q)){v.innerHTML="<h2>Question indisponible</h2><p>Cette question est incomplète.</p>";return;}
+ v.innerHTML="<p>Question "+(i+1)+" / "+e.questions.length+"</p><h2>"+(q.t||"Vocabulaire")+"</h2><div class=question>"+q.q+"</div><div class=answers>"+q.a.map((x,j)=>"<button class='"+(e.answers[i]===j?"primary":"")+"' onclick='cycleVocabAnswer("+j+")'>"+String.fromCharCode(65+j)+". "+x+"</button>").join("")+"</div><div class=controls><button "+(i===0?"disabled":"")+" onclick='window.cycleVocabQuiz.index--;cycleVocabQuizRender()'>Précédente</button><button class=primary "+(e.answers[i]===undefined?"disabled":"")+" onclick='window.cycleVocabQuiz.index++;if(window.cycleVocabQuiz.index===window.cycleVocabQuiz.questions.length)window.cycleVocabQuiz.finished=true;cycleVocabQuizRender()'>"+(i===e.questions.length-1?"Terminer":"Suivante")+"</button></div>";
+};
+cycleVocabAnswer=function(i){
+ if(!window.cycleVocabQuiz||!Number.isInteger(i))return;
+ window.cycleVocabQuiz.answers[window.cycleVocabQuiz.index]=i;
+ cycleVocabQuizRender();
+};
+
+render();
 </script></body></html>

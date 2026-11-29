@@ -3157,4 +3157,24 @@ cycleVocabAnswer=function(i){
 };
 
 render();
+
+/* CYCLE+ reliability patch 3: validate saved data and make storage failures non-fatal */
+done=(done&&typeof done==="object"&&!Array.isArray(done))?done:{};
+grades=Array.isArray(grades)?grades.filter(g=>g&&Number.isFinite(Number(g.score))&&Number.isFinite(Number(g.weight))):[];
+assessmentHistory=Array.isArray(assessmentHistory)?assessmentHistory.filter(a=>a&&typeof a==="object"&&Number.isFinite(Number(a.note))):[];
+cycleMiniHistory=Array.isArray(cycleMiniHistory)?cycleMiniHistory.filter(a=>a&&typeof a==="object"): [];
+cycleMastery=(cycleMastery&&typeof cycleMastery==="object"&&!Array.isArray(cycleMastery))?cycleMastery:{};
+function cycleSafeWrite(key,value){
+ try{localStorage.setItem(key,JSON.stringify(value));return true;}
+ catch(error){console.warn("Sauvegarde locale impossible :",key,error);return false;}
+}
+save=function(){cycleSafeWrite("cycleplus_done",done);};
+saveGrades=function(){cycleSafeWrite("cycleplus_grades",grades);};
+saveAssessments=function(){cycleSafeWrite("cycleplus_assessments",assessmentHistory);};
+cycleSaveMini=function(){
+ cycleSafeWrite("cycleplus_minitests",cycleMiniHistory);
+ cycleSafeWrite("cycleplus_mastery",cycleMastery);
+};
+
+render();
 </script></body></html>

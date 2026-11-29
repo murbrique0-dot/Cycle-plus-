@@ -3177,4 +3177,30 @@ cycleSaveMini=function(){
 };
 
 render();
+
+/* CYCLE+ content expansion 1: French lessons by school year and term */
+const cycleFrenchLessons={
+ "9e":[
+  {trimestre:1,t:"Classes grammaticales et fonctions",level:"Grammaire",lesson:"La classe grammaticale indique la nature d'un mot : nom, déterminant, adjectif, pronom, verbe, adverbe, préposition ou conjonction. La fonction indique son rôle dans la phrase : sujet, complément de verbe, complément de phrase, attribut ou complément du nom. Pour analyser, repère d'abord le verbe conjugué puis pose les bonnes questions.",q:"Dans « Le petit chien court rapidement », quelle est la classe grammaticale de « rapidement » ?",a:["Adverbe","Adjectif","Déterminant","Nom"],c:0,e:"« Rapidement » précise comment le chien court : c'est un adverbe."},
+  {trimestre:2,t:"Accords dans le groupe nominal",level:"Grammaire",lesson:"Le déterminant, le nom et l'adjectif s'accordent en genre et en nombre. Exemple : un petit chat, une petite chatte, des petits chats, des petites chattes. Pour accorder, identifie le nom noyau et vérifie son genre et son nombre.",q:"Choisis la forme correcte : « des fleurs ___ ».",a:["rouges","rouge","rougeses","rougissent"],c:0,e:"Fleurs est féminin pluriel : l'adjectif prend la marque du pluriel, rouges."},
+  {trimestre:3,t:"Temps du récit : imparfait et passé simple",level:"Conjugaison",lesson:"Dans un récit au passé, l'imparfait sert souvent à décrire le décor, les habitudes ou une action qui dure. Le passé simple présente les actions principales et successives. Exemple : La pluie tombait quand le train arriva.",q:"Dans « Il marchait quand la porte s'ouvrit », quel temps exprime l'action ponctuelle ?",a:["Passé simple","Imparfait","Présent","Plus-que-parfait"],c:0,e:"« S'ouvrit » est au passé simple et marque l'événement ponctuel."}
+ ],
+ "10e":[
+  {trimestre:1,t:"Propositions principales et subordonnées",level:"Syntaxe",lesson:"Une phrase complexe contient plusieurs propositions organisées autour de verbes conjugués. Une proposition peut être indépendante, principale ou subordonnée. Les subordonnées relatives commencent souvent par qui, que, dont ou où et précisent un nom.",q:"Dans « Le livre que tu lis est passionnant », quel mot introduit la subordonnée relative ?",a:["que","est","passionnant","tu"],c:0,e:"« Que » est un pronom relatif qui introduit la subordonnée et reprend « le livre »."},
+  {trimestre:2,t:"Discours direct et discours indirect",level:"Expression",lesson:"Le discours direct rapporte les paroles telles qu'elles sont prononcées, souvent avec des guillemets et des deux-points. Le discours indirect les intègre dans une phrase avec que, si ou un mot interrogatif. Les pronoms et les repères de temps peuvent changer.",q:"Quelle phrase transforme correctement « Elle dit : “Je viendrai demain.” » au discours indirect ?",a:["Elle dit qu'elle viendra demain.","Elle dit : qu'elle viendra demain.","Elle dit qu'elle viens demain.","Elle dit si elle viendra demain."],c:0,e:"Le discours indirect relie les paroles avec « que » et adapte le pronom : elle."},
+  {trimestre:3,t:"Argumenter : thèse, arguments et exemples",level:"Rédaction",lesson:"Un texte argumentatif défend une thèse, c'est-à-dire une position. Chaque argument soutient cette thèse et peut être illustré par un exemple précis. Organise le texte en paragraphes et utilise des connecteurs : d'abord, ensuite, en effet, cependant, donc.",q:"Quel élément sert principalement à illustrer un argument ?",a:["Un exemple précis","Un titre décoratif","Une répétition de la thèse","Une phrase sans lien"],c:0,e:"Un exemple concret rend l'argument plus clair et plus convaincant."}
+ ],
+ "11e":[
+  {trimestre:1,t:"Valeurs des temps et concordance",level:"Conjugaison",lesson:"Le choix du temps dépend du sens et de l'organisation du récit. Le plus-que-parfait marque une action antérieure à un autre moment passé. Le conditionnel peut exprimer une hypothèse, une demande atténuée ou le futur dans le passé. Vérifie les relations chronologiques entre les actions.",q:"Dans « Quand elle arriva, nous avions déjà terminé », quel temps marque l'action antérieure ?",a:["Plus-que-parfait","Passé simple","Imparfait","Présent"],c:0,e:"« Avions terminé » est au plus-que-parfait et indique que l'action est déjà achevée."},
+  {trimestre:2,t:"Subordination et modes verbaux",level:"Syntaxe",lesson:"Certaines constructions imposent ou favorisent le subjonctif : il faut que, bien que, pour que. L'indicatif présente généralement un fait comme établi. Le choix du mode dépend du sens et de la construction, pas seulement du mot qui précède.",q:"Complète : « Il faut que tu ___ à l'heure. »",a:["sois","es","seras","étais"],c:0,e:"Après « il faut que », on emploie le subjonctif : que tu sois."},
+  {trimestre:3,t:"Synthèse et réécriture d'un texte",level:"Rédaction",lesson:"Une synthèse rassemble les idées essentielles d'un document sans recopier ses phrases ni ajouter son opinion personnelle. Repère le thème, les idées principales et leurs liens. Reformule avec précision, supprime les répétitions et vérifie les connecteurs.",q:"Quel est le meilleur principe pour rédiger une synthèse ?",a:["Reformuler les idées essentielles sans ajouter son avis","Copier les phrases les plus longues","Donner uniquement son opinion","Répéter chaque exemple"],c:0,e:"Une synthèse sélectionne et reformule les informations importantes de manière neutre."}
+ ]
+};
+for(const y of Object.keys(cycleFrenchLessons)){
+ if(!extraLessons[y])extraLessons[y]={};
+ if(!Array.isArray(extraLessons[y].fr))extraLessons[y].fr=[];
+ extraLessons[y].fr.push(...cycleFrenchLessons[y]);
+}
+
+render();
 </script></body></html>

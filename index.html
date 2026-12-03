@@ -3442,7 +3442,10 @@ function cycleGetChapterPool(index){
  if(chapter.q)own.push({t:chapter.t,q:chapter.q,a:chapter.a,c:chapter.c,e:chapter.e||"Relis le cours de ce chapitre.",topic:chapter.t});
  if(Array.isArray(chapter.questions))chapter.questions.forEach(q=>own.push({...q,t:q.t||chapter.t,topic:q.topic||q.t||chapter.t}));
  const related=candidates.filter(q=>q&&(q.chapterIndex===index||q.t===chapter.t||q.topic===chapter.t));
- return cycleUniqueUsableQuestions([...own,...related]);
+ const exact=cycleUniqueUsableQuestions([...own,...related]);
+ /* Some curriculum chapters have lessons but their exercises are stored only in the term bank.
+    Fall back to that valid bank rather than making the chapter mini-test impossible to launch. */
+ return exact.length?exact:cycleUniqueUsableQuestions(candidates);
 }
 cycleStartLessonTest=function(index){
  const chapter=chapters()[index];
@@ -3516,4 +3519,25 @@ cycleBeginChapterEvaluation=function(){
  evalState={questions,answers:{},index:0,seconds:duration*60,startedAt:Date.now(),duration,finished:false,saved:false,uniqueCount:questions.length,availableCount:pool.length,chapterTitle:ctx.title};
  page="evaluation";nav();renderEvaluation();
  timerId=setInterval(()=>{if(!evalState||evalState.finished){clearInterval(timerId);return;}evalState.seconds--;const el=$("#timer");if(el)el.textContent=formatTime(evalState.seconds);if(evalState.seconds<=0)finishEvaluation();},1000);
+};
+
+
+/* CYCLE+ mini-test completion guard: retain the original scoring/history behavior with safe checks. */
+cycleFinishMini=function(){
+ const e=cycleMiniState;
+ if(!e||e.finished)return;
+ if(!Array.isArray(e.questions)||!e.questions.length){alert("Ce mini-test ne contient aucune question.");return;}
+ e.finished=true;
+ let good=0;
+ e.questions.forEach((q,i)=>{
+  const ok=e.answers[i]===q.c;if(ok)good++;
+  const topic=q.topic||q.t||"Autres";
+  const k=[e.year,e.path,e.subject,"T"+e.term,topic].join("|");
+  if(!cycleMastery[k])cycleMastery[k]={correct:0,total:0,attempts:0};
+  cycleMastery[k].total++;cycleMastery[k].attempts++;if(ok)cycleMastery[k].correct++;
+ });
+ cycleMiniHistory.unshift({date:new Date().toISOString(),year:e.year,path:e.path,subject:subjectLabel(),term:e.term,good,count:e.questions.length,score:Number((good/e.questions.length*100).toFixed(1))});
+ cycleMiniHistory=cycleMiniHistory.slice(0,100);
+ cycleSaveMini();
+ cycleRenderMini();
 };

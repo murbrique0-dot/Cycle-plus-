@@ -47,6 +47,9 @@ button{cursor:pointer;font-weight:700}button.primary{background:var(--blue);colo
 <div class="footer">CYCLE+ est une plateforme de révision en développement. Les contenus sont des supports d’entraînement indicatifs et doivent être comparés aux cours et objectifs donnés par les enseignants du Cycle à Genève. Les contenus sont des fiches de révision originales et indicatives, organisées par année. Ils ne remplacent pas les moyens d’enseignement, les listes de vocabulaire et les objectifs communiqués par les enseignants.</div>
 </main>
 <script>
+// Déclaration globale de compatibilité : évite le ReferenceError si un ancien module utilise le nom direct.
+var cycleQuestionExpansion = window.cycleQuestionExpansion || {};
+window.cycleQuestionExpansion = cycleQuestionExpansion;
 /* CYCLE+ : gestion précoce des erreurs et des clics de navigation */
 (function(){
  function showCycleError(message){

@@ -353,7 +353,7 @@ function germanVocabularyQuestions(words,target=30){
  return shuffle(out).slice(0,target);
 }
 
-function allQuestions(){const y=$("#year").value,sub=$("#subject").value,term=$("#term").value,base=chapters().map((c,i)=>({...c,chapterIndex:i}));const extras=((extraQuestionBank[y]||{})[sub]||[]).filter(q=>String(q.trimestre||1)===term);const expanded=(((typeof window!=='undefined'&&window.cycleQuestionExpansion)||{})[y]||{})[sub]||[].filter(q=>String(q.trimestre||1)===term);const german=sub==="de"?germanVocabularyQuestions((vocabByYear[y]||{}).de||[],30):[];return [...base,...extras,...expanded,...german].map((q,i)=>({...q,questionIndex:i}));}
+function allQuestions(){const y=$("#year").value,sub=$("#subject").value,term=$("#term").value,base=chapters().map((c,i)=>({...c,chapterIndex:i}));const extras=((extraQuestionBank[y]||{})[sub]||[]).filter(q=>String(q.trimestre||1)===term);const expanded=((((typeof window!=='undefined'&&window.cycleQuestionExpansion)||{})[y]||{})[sub]||[]).filter(q=>String(q.trimestre||1)===term);const german=sub==="de"?germanVocabularyQuestions((vocabByYear[y]||{}).de||[],30):[];return [...base,...extras,...expanded,...german].map((q,i)=>({...q,questionIndex:i}));}
 function progress(){let total=Object.values(curriculum).reduce((n,yr)=>n+Object.values(yr).reduce((m,a)=>m+a.length,0),0)+Object.values(data).reduce((n,a)=>n+a.length,0),n=Object.keys(done).length;$("#overall").style.width=(n/total*100)+"%";$("#progressLabel").textContent=n+" chapitre(s) travaillé(s) sur "+total+" fiches actuellement disponibles."}
 function nav(){document.querySelectorAll(".navbtn").forEach(b=>b.classList.toggle("active",b.dataset.page===page))}
 function render(){

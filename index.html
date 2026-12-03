@@ -3431,3 +3431,89 @@ for(const subject of Object.keys(cycleArtsDmsLessons)){
 
 render();
 </script></body></html>
+
+/* CYCLE+ chapter tests repair: single guarded flow for chapter mini-tests and chapter assessments. */
+function cycleGetChapterPool(index){
+ const chapter=chapters()[index];
+ if(!chapter)return [];
+ let candidates=[];
+ try{candidates=allQuestions();}catch(err){console.warn("Question bank unavailable",err);}
+ const own=[];
+ if(chapter.q)own.push({t:chapter.t,q:chapter.q,a:chapter.a,c:chapter.c,e:chapter.e||"Relis le cours de ce chapitre.",topic:chapter.t});
+ if(Array.isArray(chapter.questions))chapter.questions.forEach(q=>own.push({...q,t:q.t||chapter.t,topic:q.topic||q.t||chapter.t}));
+ const related=candidates.filter(q=>q&&(q.chapterIndex===index||q.t===chapter.t||q.topic===chapter.t));
+ return cycleUniqueUsableQuestions([...own,...related]);
+}
+cycleStartLessonTest=function(index){
+ const chapter=chapters()[index];
+ if(!chapter){alert("Ce chapitre n'est plus disponible. Retourne à la liste des chapitres.");return;}
+ const pool=cycleGetChapterPool(index);
+ if(!pool.length){
+  $("#view").innerHTML='<h2>Mini-test indisponible</h2><p>Aucune question complète n’est encore reliée à ce chapitre. Le cours reste accessible.</p><button onclick="go(\'courses\')">Retour aux chapitres</button>';
+  return;
+ }
+ window.cycleMiniSourceChapter=chapter.t;
+ window.cycleMiniSourceIndex=index;
+ window.cycleMiniQuestionPool=pool;
+ cycleMiniState=null;
+ cycleMiniSetup(index);
+};
+cycleMiniSetup=function(index=null){
+ const chapter=Number.isInteger(index)?chapters()[index]:null;
+ if(Number.isInteger(index)&&!chapter){alert("Ce chapitre n'est plus disponible.");return;}
+ const pool=chapter?cycleGetChapterPool(index):cycleUniqueUsableQuestions(allQuestions());
+ window.cycleMiniSourceChapter=chapter?chapter.t:null;
+ window.cycleMiniSourceIndex=chapter?index:null;
+ window.cycleMiniQuestionPool=pool;
+ page="mini";
+ nav();
+ const v=$("#view");
+ if(!pool.length){
+  v.innerHTML='<button onclick="go(\'courses\')">← Retour aux chapitres</button><h2>Mini-test indisponible</h2><p>Aucune question complète n’est disponible pour '+(chapter?'ce chapitre':'cette sélection')+'.</p>';
+  return;
+ }
+ v.innerHTML='<button onclick="go(\'courses\')">← Retour aux chapitres</button><h2>Mini-test · '+subjectLabel()+'</h2>'+
+ (chapter?'<p class="muted">Chapitre : <b>'+chapter.t+'</b></p>':'<p class="muted">Révision des questions disponibles pour cette matière.</p>')+
+ '<p>'+pool.length+' question(s) valides disponibles.</p><label>Nombre de questions<br><select id="cycleMiniCount">'+[5,10,15,20,30,50,100].map(n=>'<option '+(n===10?'selected':'')+'>'+n+'</option>').join("")+'</select></label>'+
+ '<div class="controls"><button class="primary" onclick="cycleStartMini()">Commencer le mini-test</button></div>';
+};
+cycleStartMini=function(){
+ let pool=Array.isArray(window.cycleMiniQuestionPool)?window.cycleMiniQuestionPool:[];
+ pool=cycleUniqueUsableQuestions(pool);
+ const count=Math.max(1,Math.min(100,Number($("#cycleMiniCount")?.value)||10));
+ const questions=shuffle(pool).slice(0,count);
+ if(!questions.length){alert("Aucune question valide. Retourne au chapitre et réessaie.");return;}
+ const index=Number.isInteger(window.cycleMiniSourceIndex)?window.cycleMiniSourceIndex:null;
+ cycleMiniState={questions,answers:{},index:0,finished:false,year:$("#year").value,path:$("#path").value,subject:$("#subject").value,term:$("#term").value,lessonTitle:index===null?null:chapters()[index]?.t,lessonIndex:index};
+ page="mini";nav();cycleRenderMini();progress();
+};
+cycleOpenChapterEvaluation=function(index){
+ const chapter=chapters()[index];
+ if(!chapter){alert("Ce chapitre n'est plus disponible.");return;}
+ const pool=cycleGetChapterPool(index);
+ if(!pool.length){
+  $("#view").innerHTML='<button onclick="go(\'courses\')">← Retour aux chapitres</button><h2>Grande évaluation indisponible</h2><p>Aucune question complète n’est encore reliée à ce chapitre.</p>';
+  return;
+ }
+ window.cycleChapterEvalContext={index,title:chapter.t,questions:pool};
+ page="chapterEvaluation";nav();
+ $("#view").innerHTML='<button onclick="go(\'courses\')">← Retour aux chapitres</button><h2>Grande évaluation · '+chapter.t+'</h2><p class="muted">Questions de ce chapitre uniquement : '+pool.length+' question(s) valides.</p><label>Durée<br><select id="chapterEvalDuration"><option value="15">15 minutes</option><option value="20" selected>20 minutes</option><option value="45">45 minutes</option></select></label><div class="controls"><button class="primary" onclick="cycleBeginChapterEvaluation()">Commencer l’évaluation</button></div>';
+};
+cycleOpenChapterEvaluationFromMini=function(){
+ const index=cycleMiniState&&Number.isInteger(cycleMiniState.lessonIndex)?cycleMiniState.lessonIndex:window.cycleMiniSourceIndex;
+ if(!Number.isInteger(index)){alert("Retourne au chapitre pour ouvrir sa grande évaluation.");return;}
+ cycleOpenChapterEvaluation(index);
+};
+cycleBeginChapterEvaluation=function(){
+ const ctx=window.cycleChapterEvalContext;
+ if(!ctx||!Array.isArray(ctx.questions)){alert("La préparation a expiré. Retourne au chapitre et réessaie.");return;}
+ const pool=cycleUniqueUsableQuestions(ctx.questions);
+ if(!pool.length){alert("Aucune question valide n'est disponible pour cette évaluation.");return;}
+ const mins=Number($("#chapterEvalDuration")?.value)||20;
+ const duration=[15,20,45].includes(mins)?mins:20;
+ const questions=shuffle(pool).map(cycleShuffleQuestion);
+ clearInterval(timerId);
+ evalState={questions,answers:{},index:0,seconds:duration*60,startedAt:Date.now(),duration,finished:false,saved:false,uniqueCount:questions.length,availableCount:pool.length,chapterTitle:ctx.title};
+ page="evaluation";nav();renderEvaluation();
+ timerId=setInterval(()=>{if(!evalState||evalState.finished){clearInterval(timerId);return;}evalState.seconds--;const el=$("#timer");if(el)el.textContent=formatTime(evalState.seconds);if(evalState.seconds<=0)finishEvaluation();},1000);
+};
